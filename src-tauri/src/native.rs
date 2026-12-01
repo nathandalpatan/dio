@@ -504,4 +504,49 @@ mod tests {
         assert_eq!(lines[0], "5");
         assert_eq!(lines[LOG_LINES - 1], (LOG_LINES + 4).to_string());
     }
+
+    /// Checks whether DIO can read highlighted text in any app. Run it, switch to the app and
+    /// highlight some text before the countdown ends:
+    /// `cargo test --manifest-path src-tauri/Cargo.toml probe_selection -- --ignored --nocapture`
+    #[test]
+    #[ignore = "interactive: highlight text in another app during the countdown"]
+    fn probe_selection() {
+        let delay = std::env::var("DIO_PROBE_DELAY")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(5u64);
+        for left in (1..=delay).rev() {
+            println!("Switch to the app and highlight text... {left}");
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+        let window = foreground();
+        println!("App: {}", crate::clipboard::describe(window));
+        let limits = Limits {
+            max_chars: 2000,
+            multiline: true,
+        };
+        let accessibility = unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| format!("Accessibility is unavailable: {e}"))
+                .and_then(|automation| read_selection(&automation, window, limits))
+        };
+        println!(
+            "UI Automation: {:?}",
+            accessibility.as_ref().map(|s| &s.text)
+        );
+        let terminal = accessibility.as_ref().is_err_and(|error| error == TERMINAL);
+        let clipboard =
+            crate::clipboard::capture(window, message_window().0 as isize, limits, terminal);
+        println!(
+            "Clipboard: {:?}",
+            clipboard.as_ref().map(|(s, restore)| (&s.text, restore))
+        );
+        if let (Err(_), Err(error)) = (&accessibility, &clipboard) {
+            panic!(
+                "DIO can't read the selection here. The popup would say: {}",
+                crate::capture_message(error)
+            );
+        }
+    }
 }
