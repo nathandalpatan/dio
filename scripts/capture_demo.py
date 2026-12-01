@@ -19,7 +19,9 @@ or keyboard while it runs. Moving the mouse into a screen corner aborts it (PyAu
 """
 
 import argparse
+import contextlib
 import ctypes
+import ctypes.wintypes
 import json
 import os
 import shutil
@@ -80,7 +82,7 @@ SETTINGS = {
 DEMO_WORD = "serendipity"
 LIGHT_WORD = "luminous"
 SAVED_WORDS = ["meticulous", "ephemeral", "candid", "eloquent", "resilient", "ubiquitous"]
-EDGE_RECT = (160, 120, 1040, 760)  # x, y, width, height in physical pixels
+EDGE_RECT = (160, 120, 1200, 760)  # x, y, width, height in physical pixels
 FPS = 20
 TIMEOUT = 15
 IDLE_SECONDS = 20  # the desktop must be untouched this long before the script takes over
@@ -287,11 +289,11 @@ class Session:
         self.env = dict(os.environ, HTTP_PROXY="http://127.0.0.1:9", HTTPS_PROXY="http://127.0.0.1:9",
                         NO_PROXY="")
 
-    def start_dio(self, theme: str) -> None:
+    def start_dio(self, theme: str, size: str = "standard") -> None:
         if self.dio and self.dio.poll() is None:
             subprocess.run(["taskkill", "/PID", str(self.dio.pid), "/T", "/F"], capture_output=True)
             self.dio.wait(timeout=10)
-        (DATA / "settings.json").write_text(json.dumps({**SETTINGS, "theme": theme}, indent=2), encoding="utf-8")
+        (DATA / "settings.json").write_text(json.dumps({**SETTINGS, "theme": theme, "size": size}, indent=2), encoding="utf-8")
         self.dio = subprocess.Popen([str(EXE)], env=self.env)
         self.processes.append(self.dio)
         OWNED_PIDS.add(self.dio.pid)
@@ -324,6 +326,14 @@ class Session:
         r = self.document().rectangle()
         return r.left, r.top, r.right, r.bottom
 
+    def text_rect(self) -> tuple[int, int, int, int]:
+        """Bounds of the sample text, from the UI Automation text pattern."""
+        text = get_elem_interface(self.document().element_info.element, "Text")
+        values = text.DocumentRange.GetBoundingRectangles()
+        boxes = [values[i:i + 4] for i in range(0, len(values), 4)]
+        return (int(min(b[0] for b in boxes)), int(min(b[1] for b in boxes)),
+                int(max(b[0] + b[2] for b in boxes)), int(max(b[1] + b[3] for b in boxes)))
+
     def word_rect(self, word: str):
         text = get_elem_interface(self.document().element_info.element, "Text")
         found = text.DocumentRange.FindText(word, False, False)
@@ -345,7 +355,7 @@ class Session:
         return [item.window_text() for item in popup.wrapper_object().descendants()] if popup else []
 
     def button(self, window, name: str):
-        return window.child_window(title=name, control_type="Button").wrapper_object()
+        return find_control(window, name)
 
 
 def spec(wrapper):
@@ -393,22 +403,35 @@ def focused_selection() -> str:
     return ""
 
 
-def look_up(session: Session, word: str, natural: bool = False) -> None:
+def look_up(session: Session, word: str, natural: bool = False, recorder=None) -> None:
     """Selects `word`, verifies UI Automation exposes it, presses the shortcut and waits for the entry."""
     edge = session.edge_window().wrapper_object()
     if win32gui.GetForegroundWindow() != edge.handle:
         edge.set_focus()
         wait_until(lambda: win32gui.GetForegroundWindow() == edge.handle, "the sample page to come to the front", 5)
     left, top, right, bottom = session.word_rect(word)
-    move_to((left + right) // 2, (top + bottom) // 2, 0.9 if natural else 0.25)
+    move_to((left + right) // 2, (top + bottom) // 2, 0.75 if natural else 0.25)
     guard()
     pyautogui.doubleClick()
-    wait_until(lambda: focused_selection().strip() == word, f"UI Automation to expose the selection '{word}'")
+    hold = recorder.hold() if recorder else contextlib.nullcontext()
     time.sleep(0.45 if natural else 0.1)
+    with hold:
+        try:
+            wait_until(lambda: focused_selection().strip() == word, f"UI Automation to expose the selection '{word}'")
+        except CaptureError as error:
+            raise CaptureError(f"{error} It reported {focused_selection()!r}.") from error
     sequence = win32clipboard.GetClipboardSequenceNumber()
     guard()
     pyautogui.hotkey(*LOOKUP_KEYS)
-    wait_until(lambda: lookup_ready(session, word), f"the definition of '{word}'")
+    with recorder.hold() if recorder else contextlib.nullcontext():
+        verify_lookup(session, word, sequence)
+
+
+def verify_lookup(session: Session, word: str, sequence: int) -> None:
+    try:
+        wait_until(lambda: lookup_ready(session, word), f"the definition of '{word}'")
+    except CaptureError as error:
+        raise CaptureError(f"{error} The capture DIO's windows:\n  {describe_windows(session)}") from error
     if win32clipboard.GetClipboardSequenceNumber() != sequence:
         raise CaptureError("The clipboard changed, so DIO fell back to copying instead of UI Automation.")
     capture_log = DATA / "capture.log"
@@ -417,11 +440,36 @@ def look_up(session: Session, word: str, natural: bool = False) -> None:
     wait_stable(session)
 
 
+def has(names: list[str], text: str) -> bool:
+    """Whether an accessible name contains `text`, ignoring case, icons and spacing."""
+    return any(text.lower() in " ".join(name.lower().split()) for name in names)
+
+
+def find_control(window, name: str, prefer: str = "Button"):
+    """The control whose accessible name contains `name`, preferring the given control type."""
+    items = window.wrapper_object().descendants()
+    matches = [item for item in items if has([item.window_text()], name)]
+    preferred = [item for item in matches if item.element_info.control_type == prefer]
+    if not (preferred or matches):
+        names = [item.window_text() for item in items if item.window_text()]
+        raise CaptureError(f"No control named '{name}'. Accessible names: {names[:60]}")
+    return (preferred or matches)[0]
+
+
 def lookup_ready(session: Session, word: str) -> bool:
     names = session.popup_names()
-    if any("Couldn't" in name or "Try again" in name for name in names):
+    if has(names, "couldn't") or has(names, "try again"):
         raise CaptureError(f"DIO showed an error: {names}")
-    return word in names and "Expand" in names
+    return has(names, word) and has(names, "expand")
+
+
+def describe_windows(session: Session) -> str:
+    lines = []
+    for window in Desktop(backend="uia").windows(process=session.dio.pid):
+        names = [n for n in (item.window_text() for item in window.descendants()) if n]
+        lines.append(f"window {window.window_text()!r} {window.rectangle()}: {names[:40]}")
+    return "\n  ".join(lines) or "no visible windows"
+
 
 
 def wait_stable(session: Session, quiet: float = 1.0) -> None:
@@ -503,6 +551,7 @@ class Recorder:
             "-s", f"{self.size[0]}x{self.size[1]}", "-r", str(FPS), "-i", "-", "-c:v", "ffv1", str(target),
         ], stdin=subprocess.PIPE)
         self.stop_event = threading.Event()
+        self.paused = threading.Event()
         self.frames = 0
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -512,6 +561,11 @@ class Recorder:
         start = time.perf_counter()
         with mss.MSS() as grabber:
             while not self.stop_event.is_set():
+                if self.paused.is_set():  # verification in progress: the screen is static, so skip it
+                    began = time.perf_counter()
+                    time.sleep(0.02)
+                    start += time.perf_counter() - began
+                    continue
                 shot = grabber.grab({"left": left, "top": top, "width": self.size[0], "height": self.size[1]})
                 frame = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
                 painter.paint(frame, self.region)
@@ -521,6 +575,15 @@ class Recorder:
                     self.ffmpeg.stdin.write(data)
                     self.frames += 1
                 time.sleep(max(0.0, start + self.frames / FPS - time.perf_counter()))
+
+    @contextlib.contextmanager
+    def hold(self):
+        """Leaves the time spent verifying the app out of the recording."""
+        self.paused.set()
+        try:
+            yield
+        finally:
+            self.paused.clear()
 
     def __enter__(self):
         self.thread.start()
@@ -533,11 +596,13 @@ class Recorder:
         self.ffmpeg.wait()
 
 
-def encode_gif(source: Path, target: Path) -> None:
+def encode_gif(source: Path, target: Path, crop: tuple[int, int, int, int]) -> None:
+    """Crops to the action (x, y, width, height within the recording), then scales to 800 px wide."""
+    x, y, w, h = crop
     for colors, dither in ((192, "sierra2_4a"), (128, "bayer:bayer_scale=4")):
         subprocess.run([
             imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(source), "-vf",
-            f"fps=12,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors={colors}:stats_mode=diff[p];"
+            f"crop={w}:{h}:{x}:{y},fps=12,scale=800:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors={colors}:stats_mode=diff[p];"
             f"[b][p]paletteuse=dither={dither}:diff_mode=rectangle", "-loop", "0", str(target),
         ], check=True)
         if target.stat().st_size <= 3_000_000:
@@ -553,6 +618,10 @@ def grab(rect: tuple[int, int, int, int], target: Path) -> None:
 
 
 def rect_of(window) -> tuple[int, int, int, int]:
+    """The window's visible bounds, without the invisible resize border Windows adds around it."""
+    rect = ctypes.wintypes.RECT()
+    if ctypes.windll.dwmapi.DwmGetWindowAttribute(window.handle, 9, ctypes.byref(rect), ctypes.sizeof(rect)) == 0:
+        return rect.left, rect.top, rect.right, rect.bottom
     r = window.rectangle()
     return r.left, r.top, r.right, r.bottom
 
@@ -568,32 +637,51 @@ def record_demo(session: Session, out: Path, work: Path) -> None:
     region = session.content_rect()
     video = work / "demo.mkv"
     with Recorder(region, video) as recorder:
-        time.sleep(0.6)
-        look_up(session, DEMO_WORD, natural=True)
-        time.sleep(1.4)
-        popup = session.popup()
-        click_button(session, popup, "Expand")
-        wait_until(lambda: "Collapse" in session.popup_names(), "the expanded popup")
-        wait_stable(session, 0.5)
-        names = session.popup_names()
-        if not any("WordNet" in name for name in names):
-            raise CaptureError(f"The entry didn't come from the bundled dictionary: {names}")
-        time.sleep(1.2)
-        click_button(session, session.popup(), "Read definition aloud")
-        wait_until(lambda: {"Pause speech", "Stop speech"} & set(session.popup_names()), "speech to start")
-        time.sleep(1.8)
-        popup_rect = rect_of(session.popup().wrapper_object())
+        time.sleep(0.3)
+        look_up(session, DEMO_WORD, natural=True, recorder=recorder)
+        time.sleep(1.1)
+        with recorder.hold():
+            popup = session.popup()
+            expand = session.button(popup, "Expand").rectangle()
+        move_to((expand.left + expand.right) // 2, (expand.top + expand.bottom) // 2, 0.6)
+        guard()
+        pyautogui.click()
+        time.sleep(0.4)  # the expand animation
+        with recorder.hold():
+            wait_until(lambda: has(session.popup_names(), "collapse"), "the expanded popup")
+            wait_stable(session, 0.5)
+            names = session.popup_names()
+            if not has(names, "wordnet"):
+                raise CaptureError(f"The entry didn't come from the bundled dictionary: {names}")
+            listen = session.button(session.popup(), "Read definition aloud").rectangle()
+        time.sleep(0.9)
+        move_to((listen.left + listen.right) // 2, (listen.top + listen.bottom) // 2, 0.6)
+        guard()
+        pyautogui.click()
+        time.sleep(0.3)
+        with recorder.hold():
+            wait_until(lambda: has(session.popup_names(), "pause speech") or has(session.popup_names(), "stop speech"),
+                       "speech to start")
+            popup_rect = rect_of(session.popup().wrapper_object())
+        time.sleep(1.5)
     seconds = recorder.frames / FPS
     if not inside(popup_rect, region):
         raise CaptureError(f"The popup {popup_rect} extends outside the recorded area {region}.")
     if not 6 <= seconds <= 10:
         raise CaptureError(f"The recording is {seconds:.1f} s; it should be 6-10 s.")
     stop = session.popup()
-    if stop and "Stop speech" in session.popup_names():
+    if stop and has(session.popup_names(), "stop speech"):
         guard()
         session.button(stop, "Stop speech").click_input()
     close_popup(session)
-    encode_gif(video, out / "demo.gif")
+    # Frame whole lines of text and the expanded popup, so the text stays legible at 800 px.
+    text = session.text_rect()
+    left = max(region[0], text[0] - 28)
+    top = max(region[1], text[1] - 28)
+    right = min(region[2], max(text[2], popup_rect[2]) + 28)
+    bottom = min(region[3], max(text[3], popup_rect[3]) + 28)
+    crop = (left - region[0], top - region[1], (right - left) // 2 * 2, (bottom - top) // 2 * 2)
+    encode_gif(video, out / "demo.gif", crop)
     log(f"demo.gif: {seconds:.1f} s, {(out / 'demo.gif').stat().st_size // 1024} KB")
 
 
@@ -612,7 +700,7 @@ def capture_saved_words(session: Session, out: Path) -> None:
         look_up(session, word)
         guard()
         session.button(session.popup(), "Save word").click_input()
-        wait_until(lambda: "Remove saved word" in session.popup_names(), f"'{word}' to be saved")
+        wait_until(lambda: has(session.popup_names(), "remove saved word"), f"'{word}' to be saved")
         close_popup(session)
     subprocess.Popen([str(EXE)], env=session.env).wait(timeout=20)  # a second launch opens Settings
     settings = wait_until(
@@ -621,9 +709,13 @@ def capture_saved_words(session: Session, out: Path) -> None:
     )
     settings = spec(settings)
     guard()
-    settings.child_window(title="Saved words", control_type="TabItem").wrapper_object().click_input()
-    wait_until(lambda: all(settings.child_window(title=w, control_type="Button").exists(timeout=0) for w in SAVED_WORDS),
-               "the saved words list")
+    find_control(settings, "Saved words", prefer="TabItem").click_input()
+
+    def listed() -> bool:
+        names = [item.window_text() for item in settings.wrapper_object().descendants()]
+        return all(has(names, word) for word in SAVED_WORDS)
+
+    wait_until(listed, "the saved words list")
     pyautogui.moveTo(5, pyautogui.size()[1] // 2)  # keep the cursor out of the shot
     time.sleep(0.6)
     grab(rect_of(settings.wrapper_object()), out / "saved-words.png")
@@ -645,12 +737,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="run the preflight checks only")
     parser.add_argument("--cleanup", action="store_true", help="remove leftovers of an interrupted run")
+    parser.add_argument("--wait", type=float, default=0, metavar="MINUTES",
+                        help="wait up to this long for an idle desktop instead of failing")
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "assets")
     parser.add_argument("--work", type=Path, default=Path(os.environ.get("TEMP", ".")) / "dio-capture")
     args = parser.parse_args()
     if args.cleanup:
         cleanup([])
         return 0
+    if args.wait and not args.check:
+        log(f"Waiting up to {args.wait:g} min for {IDLE_SECONDS} s without input and no full-screen app.")
+        deadline = time.monotonic() + args.wait * 60
+        while (idle_seconds() < IDLE_SECONDS or foreground_is_fullscreen()) and time.monotonic() < deadline:
+            time.sleep(1)
     try:
         report = preflight(interactive=not args.check)
     except CaptureError as error:
@@ -671,7 +770,7 @@ def main() -> int:
         log(f"isolation: capture DIO (pid {session.dio.pid}) uses {DATA} and {WEBVIEW}")
         session.start_edge()
         record_demo(session, args.out, args.work)
-        session.start_dio("light")
+        session.start_dio("light", size="large")
         capture_light_popup(session, args.out)
         capture_saved_words(session, args.out)
         verify_isolation(report["production files"])
@@ -680,7 +779,7 @@ def main() -> int:
         else:
             log("clipboard: unchanged")
         return 0
-    except (CaptureError, pyautogui.FailSafeException) as error:
+    except Exception as error:  # report every failure; cleanup still runs below
         log(f"FAILED: {error}")
         try:
             pyautogui.screenshot(str(args.work / "failure.png"))
