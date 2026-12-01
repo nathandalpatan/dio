@@ -28,9 +28,19 @@ use windows::Win32::{
 
 struct OpenedClipboard;
 impl OpenedClipboard {
+    /// Clipboard listeners, such as clipboard history, briefly open the clipboard after every
+    /// change, so a busy clipboard is retried instead of failing the capture.
     unsafe fn new(owner: HWND) -> Result<Self, String> {
-        OpenClipboard(Some(owner)).map_err(|e| format!("Clipboard unavailable: {e}"))?;
-        Ok(Self)
+        let deadline = Instant::now() + Duration::from_millis(250);
+        loop {
+            match OpenClipboard(Some(owner)) {
+                Ok(()) => return Ok(Self),
+                Err(e) if Instant::now() >= deadline => {
+                    return Err(format!("Clipboard unavailable: {e}"))
+                }
+                Err(_) => sleep(Duration::from_millis(5)),
+            }
+        }
     }
 }
 impl Drop for OpenedClipboard {
@@ -291,12 +301,14 @@ unsafe fn restore(owner: HWND, expected: u32, formats: ClipboardBackup) -> Resul
     error.map_or(Ok(()), Err)
 }
 
+/// Copies the selection and restores the previous clipboard. A failed restore is returned
+/// beside the text instead of failing the capture, since the copy already replaced the clipboard.
 pub fn capture(
     foreground: isize,
     owner: isize,
     limits: Limits,
     terminal: bool,
-) -> Result<Selection, String> {
+) -> Result<(Selection, Option<String>), String> {
     unsafe {
         let window = HWND(foreground as *mut _);
         let owner = HWND(owner as *mut _);
@@ -357,16 +369,18 @@ pub fn capture(
             Ok((text, GetClipboardSequenceNumber(), source_owned))
         })()
         .unwrap_or_else(|error| (Err(error), 0, false));
-        if source_owned {
-            restore(owner, copied_sequence, formats)?;
-        }
-        result.map(|text| Selection { text, bounds: None })
+        let restore_error = if source_owned {
+            restore(owner, copied_sequence, formats).err()
+        } else {
+            None
+        };
+        result.map(|text| (Selection { text, bounds: None }, restore_error))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_key, restorable_format, synthesized_image_format, CopyKey};
+    use super::*;
     #[test]
     fn terminals_never_receive_ctrl_c() {
         assert_eq!(copy_key("Notepad", "notepad.exe"), Ok(CopyKey::C));
@@ -394,5 +408,23 @@ mod tests {
         assert!(synthesized_image_format(9, true));
         assert!(!synthesized_image_format(2, false));
         assert!(!synthesized_image_format(14, true));
+    }
+    #[test]
+    #[ignore = "opens the real clipboard"]
+    fn waits_for_a_busy_clipboard() {
+        let (opened, wait) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || unsafe {
+            OpenClipboard(Some(crate::native::message_window())).unwrap();
+            opened.send(()).unwrap();
+            sleep(Duration::from_millis(100));
+            CloseClipboard().unwrap();
+        });
+        wait.recv().unwrap();
+        let started = Instant::now();
+        let clipboard = unsafe { OpenedClipboard::new(crate::native::message_window()) };
+        assert!(clipboard.is_ok());
+        assert!(started.elapsed() >= Duration::from_millis(50));
+        drop(clipboard);
+        holder.join().unwrap();
     }
 }

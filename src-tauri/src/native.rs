@@ -106,7 +106,7 @@ impl SelectionReader {
                     Ok(_) => eprintln!("DIO capture: clipboard succeeded"),
                     Err(error) => eprintln!("DIO capture: clipboard failed: {error}"),
                 }
-                result
+                result.map(|(selection, _)| selection)
             }
         }
     }
@@ -441,5 +441,31 @@ impl Hooks {
             visible,
             error,
         }
+    }
+}
+
+/// A hidden window that can own the clipboard during tests.
+#[cfg(test)]
+pub(crate) fn message_window() -> HWND {
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+    };
+    unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            None,
+            WINDOW_STYLE(0),
+            0,
+            0,
+            0,
+            0,
+            Some(HWND_MESSAGE),
+            None,
+            None,
+            None,
+        )
+        .expect("message window")
     }
 }
