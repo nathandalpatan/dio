@@ -118,6 +118,12 @@ unsafe fn safe_source(window: HWND) -> Result<(u32, CopyKey), String> {
     if window.0.is_null() || GetForegroundWindow() != window {
         return Err("The selected application lost focus.".into());
     }
+    let (pid, class, process) = identify(window)?;
+    Ok((pid, copy_key(&class, &process)?))
+}
+
+/// The window's process id, class name and lowercase executable name.
+unsafe fn identify(window: HWND) -> Result<(u32, String, String), String> {
     let mut class = [0u16; 256];
     let len = GetClassNameW(window, &mut class);
     if len == 0 {
@@ -138,8 +144,16 @@ unsafe fn safe_source(window: HWND) -> Result<(u32, CopyKey), String> {
     let _ = CloseHandle(process);
     query.map_err(|e| format!("Cannot inspect selected application: {e}"))?;
     let name = String::from_utf16_lossy(&path[..len as usize]).to_ascii_lowercase();
-    let copy = copy_key(&class, name.rsplit('\\').next().unwrap_or(&name))?;
-    Ok((pid, copy))
+    let process = name.rsplit('\\').next().unwrap_or(&name).to_owned();
+    Ok((pid, class, process))
+}
+
+/// Names the window's app for the capture log, such as `discord.exe (Chrome_WidgetWin_1)`.
+pub fn describe(window: isize) -> String {
+    match unsafe { identify(HWND(window as *mut _)) } {
+        Ok((_, class, process)) => format!("{process} ({class})"),
+        Err(error) => error,
+    }
 }
 
 unsafe fn snapshot(owner: HWND) -> Result<(u32, ClipboardBackup), String> {

@@ -1,4 +1,5 @@
 use crate::model::{normalize_with, trim_word_at_point, Limits, Rect, Selection};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -34,11 +35,15 @@ struct Request {
 }
 /// UI Automation saw a terminal control, so the clipboard fallback must not send Ctrl+C.
 const TERMINAL: &str = "The terminal does not expose its selection.";
+/// Lines kept in the capture log, which only records failed captures.
+const LOG_LINES: usize = 200;
 pub struct SelectionReader {
     sender: SyncSender<Request>,
+    log: PathBuf,
 }
 impl SelectionReader {
-    pub fn new() -> Self {
+    /// `log` is the file that failed captures are recorded in, since release builds have no console.
+    pub fn new(log: PathBuf) -> Self {
         let (sender, receiver) = sync_channel::<Request>(1);
         std::thread::spawn(move || unsafe {
             let initialization = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -62,7 +67,7 @@ impl SelectionReader {
                 CoUninitialize();
             }
         });
-        Self { sender }
+        Self { sender, log }
     }
     pub async fn read(
         &self,
@@ -86,30 +91,41 @@ impl SelectionReader {
             Err(_) => Err("Accessibility request is still pending.".into()),
         };
         match accessibility {
-            Ok(selection) => {
-                eprintln!("DIO capture: UI Automation succeeded");
-                Ok(selection)
-            }
-            Err(error) if error == "DIO does not read password fields." => {
-                eprintln!("DIO capture: UI Automation failed: {error}; clipboard skipped");
-                Err(error)
-            }
+            Ok(selection) => Ok(selection),
+            Err(error) if error == "DIO does not read password fields." => Err(error),
             Err(error) => {
                 let terminal = error == TERMINAL;
-                eprintln!("DIO capture: UI Automation failed: {error}");
                 let result = tokio::task::spawn_blocking(move || {
                     crate::clipboard::capture(foreground, owner, limits, terminal)
                 })
                 .await
                 .map_err(|e| e.to_string())?;
-                match &result {
-                    Ok(_) => eprintln!("DIO capture: clipboard succeeded"),
-                    Err(error) => eprintln!("DIO capture: clipboard failed: {error}"),
+                let problem = match &result {
+                    Ok((_, Some(restore))) => Some(format!("clipboard not restored: {restore}")),
+                    Ok((_, None)) => None,
+                    Err(clipboard) => {
+                        Some(format!("UI Automation: {error} | clipboard: {clipboard}"))
+                    }
+                };
+                if let Some(problem) = problem {
+                    let app = crate::clipboard::describe(foreground);
+                    let line = format!("{} {app}: {problem}", crate::storage::now());
+                    if let Err(e) = append_log(&self.log, &line) {
+                        eprintln!("DIO capture log failed: {e}; {line}");
+                    }
                 }
                 result.map(|(selection, _)| selection)
             }
         }
     }
+}
+/// Appends a line, keeping only the newest `LOG_LINES` so the file never grows.
+fn append_log(path: &Path, line: &str) -> std::io::Result<()> {
+    let existing = std::fs::read_to_string(path).unwrap_or_default();
+    let mut lines: Vec<&str> = existing.lines().collect();
+    lines.push(line);
+    let keep = &lines[lines.len().saturating_sub(LOG_LINES)..];
+    std::fs::write(path, keep.join("\n") + "\n")
 }
 pub fn foreground() -> isize {
     unsafe { GetForegroundWindow().0 as isize }
@@ -467,5 +483,25 @@ pub(crate) fn message_window() -> HWND {
             None,
         )
         .expect("message window")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capture_log_keeps_only_the_newest_lines() {
+        let path = std::env::temp_dir().join(format!("dio-capture-{}.log", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        for line in 0..LOG_LINES + 5 {
+            append_log(&path, &line.to_string()).unwrap();
+        }
+        let log = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let lines: Vec<&str> = log.lines().collect();
+        assert_eq!(lines.len(), LOG_LINES);
+        assert_eq!(lines[0], "5");
+        assert_eq!(lines[LOG_LINES - 1], (LOG_LINES + 4).to_string());
     }
 }

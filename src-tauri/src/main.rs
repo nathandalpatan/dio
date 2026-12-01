@@ -1011,7 +1011,7 @@ fn main() {
                 dictionary,
                 local_dictionary: Mutex::new(local_dictionary),
                 pronunciations: Mutex::new(Pronunciations::open(&pronunciation_path)),
-                reader: SelectionReader::new(),
+                reader: SelectionReader::new(directory.join("capture.log")),
                 storage: Mutex::new(storage),
                 settings: Mutex::new(settings.clone()),
                 popup: Mutex::new(Popup::default()),
