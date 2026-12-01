@@ -25,7 +25,7 @@ flowchart TD
     start("Shortcut or middle click") --> uia("UI Automation reads the selection<br>from the focused element (1.2 s limit)")
     uia -->|"#nbsp;#nbsp;selection found#nbsp;#nbsp;"| done("Selected text + its screen bounds")
     uia -->|"#nbsp;#nbsp;password field#nbsp;#nbsp;"| refuse("Refused, nothing copied")
-    uia -->|"#nbsp;#nbsp;terminal with no selection#nbsp;#nbsp;"| pointer("Word under the mouse pointer")
+    uia -->|"#nbsp;#nbsp;terminal, no selection#nbsp;#nbsp;"| pointer("Word under the mouse pointer")
     pointer -->|"#nbsp;#nbsp;found#nbsp;#nbsp;"| done
     uia -->|"#nbsp;#nbsp;anything else#nbsp;#nbsp;"| fallback("Window type")
     pointer -->|"#nbsp;#nbsp;not found#nbsp;#nbsp;"| fallback
