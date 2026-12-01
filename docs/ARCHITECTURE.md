@@ -36,7 +36,7 @@ flowchart TD
     ctrlc --> done
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
-    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147
     classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
     class fallback decision
     class done result
@@ -75,7 +75,7 @@ flowchart TD
     online -->|"failure"| keep["Keep the interim entry,<br>or show an error if there was none"]
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
-    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147
     classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
     class special,cache decision
     class bundledSpecial,cached,replace result
@@ -112,7 +112,7 @@ flowchart LR
     onnx --> rodio["rodio playback"]
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
-    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147
     classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
     class rodio result
 ```
