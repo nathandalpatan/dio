@@ -20,18 +20,18 @@ DIO is a Tauri 2 app: a Rust backend (`src-tauri/src/`) that talks to Windows, a
 The lookup shortcut (default <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>, or a middle click when enabled) starts `activate` in `main.rs`, which asks `SelectionReader::read` (`native.rs`) for the selection in the foreground window. Only one capture runs at a time.
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
-    start["Shortcut or middle click"] --> uia["UI Automation (worker thread, 1.2 s limit):<br>walk up from the focused element to a TextPattern"]
-    uia -->|"selection found"| done["Selected text + its screen bounds"]
-    uia -->|"password field"| refuse["Refused, nothing copied"]
-    uia -->|"terminal with no selection"| pointer["Word under the mouse pointer"]
-    pointer -->|"found"| done
-    uia -->|"anything else"| fallback{"Window type"}
-    pointer -->|"not found"| fallback
-    fallback -->|"classic console"| refuse2["Refused: its clipboard owner can't be verified"]
-    fallback -->|"Windows Terminal"| insert["Clipboard fallback with Ctrl+Insert"]
-    fallback -->|"other apps"| ctrlc["Clipboard fallback with Ctrl+C"]
+    start("Shortcut or middle click") --> uia("UI Automation (worker thread, 1.2 s limit):<br>walk up from the focused element to a TextPattern")
+    uia -->|"#nbsp;#nbsp;selection found#nbsp;#nbsp;"| done("Selected text + its screen bounds")
+    uia -->|"#nbsp;#nbsp;password field#nbsp;#nbsp;"| refuse("Refused, nothing copied")
+    uia -->|"#nbsp;#nbsp;terminal with no selection#nbsp;#nbsp;"| pointer("Word under the mouse pointer")
+    pointer -->|"#nbsp;#nbsp;found#nbsp;#nbsp;"| done
+    uia -->|"#nbsp;#nbsp;anything else#nbsp;#nbsp;"| fallback("Window type")
+    pointer -->|"#nbsp;#nbsp;not found#nbsp;#nbsp;"| fallback
+    fallback -->|"#nbsp;#nbsp;classic console#nbsp;#nbsp;"| refuse2("Refused: its clipboard owner can't be verified")
+    fallback -->|"#nbsp;#nbsp;Windows Terminal#nbsp;#nbsp;"| insert("Clipboard fallback with Ctrl+Insert")
+    fallback -->|"#nbsp;#nbsp;other apps#nbsp;#nbsp;"| ctrlc("Clipboard fallback with Ctrl+C")
     insert --> done
     ctrlc --> done
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
@@ -63,16 +63,16 @@ Every failed capture appends a line to `capture.log` (see [Privacy](PRIVACY.md))
 `resolve` in `main.rs` decides what to show, and never lets the network delay the first definition:
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
-    w["Word"] --> special{"Name, DIO itself,<br>or an ALL-CAPS acronym?"}
-    special -->|yes| bundledSpecial["Bundled entry (final)"]
-    special -->|no| cache{"Cached entry<br>under 30 days old?"}
-    cache -->|yes| cached["Cached entry (final)"]
-    cache -->|no| interim["Show the stale cached entry,<br>or else the bundled dictionary entry"]
-    interim --> online["Online lookup: Simple English Wiktionary<br>and Free Dictionary API in parallel<br>(5 s connect, 10 s total)"]
-    online -->|"success"| replace["Replace the popup, update the cache"]
-    online -->|"failure"| keep["Keep the interim entry,<br>or show an error if there was none"]
+    w("Word") --> special("Name, DIO itself,<br>or an ALL-CAPS acronym?")
+    special -->|"#nbsp;#nbsp;yes#nbsp;#nbsp;"| bundledSpecial("Bundled entry (final)")
+    special -->|"#nbsp;#nbsp;no#nbsp;#nbsp;"| cache("Cached entry<br>under 30 days old?")
+    cache -->|"#nbsp;#nbsp;yes#nbsp;#nbsp;"| cached("Cached entry (final)")
+    cache -->|"#nbsp;#nbsp;no#nbsp;#nbsp;"| interim("Show the stale cached entry,<br>or else the bundled dictionary entry")
+    interim --> online("Online lookup: Simple English Wiktionary<br>and Free Dictionary API in parallel<br>(5 s connect, 10 s total)")
+    online -->|"#nbsp;#nbsp;success#nbsp;#nbsp;"| replace("Replace the popup, update the cache")
+    online -->|"#nbsp;#nbsp;failure#nbsp;#nbsp;"| keep("Keep the interim entry,<br>or show an error if there was none")
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
     classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147
@@ -101,15 +101,15 @@ Accents are only labelled when the source labels them. A word found in none of t
 ## 4. Speech
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart LR
-    text["Text"] --> g2p["misaki-rs phonemes"]
-    g2p -->|"unknown word"| cmu["CMUdict"]
-    cmu -->|"still unknown"| spell["Letter names"]
-    g2p --> onnx["Kokoro-82M (quantized ONNX)<br>ONNX Runtime, CPU"]
+    text("Text") --> g2p("misaki-rs phonemes")
+    g2p -->|"#nbsp;#nbsp;unknown word#nbsp;#nbsp;"| cmu("CMUdict")
+    cmu -->|"#nbsp;#nbsp;still unknown#nbsp;#nbsp;"| spell("Letter names")
+    g2p --> onnx("Kokoro-82M (quantized ONNX)<br>ONNX Runtime, CPU")
     cmu --> onnx
     spell --> onnx
-    onnx --> rodio["rodio playback"]
+    onnx --> rodio("rodio playback")
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
     classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147

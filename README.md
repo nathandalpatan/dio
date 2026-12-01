@@ -60,17 +60,17 @@ DIO lives in the system tray. Right-click its icon for Settings, Stop reading or
 ## How it works
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart LR
-    key["Shortcut pressed"] --> uia{"UI Automation:<br>selection exposed?"}
-    uia -- yes --> word["Selected word"]
-    uia -- no --> clip["Clipboard fallback:<br>back up, copy, restore"]
+    key("Shortcut pressed") --> uia("UI Automation:<br>selection exposed?")
+    uia -->|"#nbsp;#nbsp;yes#nbsp;#nbsp;"| word("Selected word")
+    uia -->|"#nbsp;#nbsp;no#nbsp;#nbsp;"| clip("Clipboard fallback:<br>back up, copy, restore")
     clip --> word
-    word --> local{"Name, acronym<br>or fresh cache?"}
-    local -- yes --> show["Popup"]
-    local -- no --> early["Show cached or<br>bundled entry"] --> show
-    early --> online["Simple English Wiktionary<br>+ Free Dictionary API<br>(in parallel)"]
-    online -- "found" --> show
+    word --> local("Name, acronym<br>or fresh cache?")
+    local -->|"#nbsp;#nbsp;yes#nbsp;#nbsp;"| show("Popup")
+    local -->|"#nbsp;#nbsp;no#nbsp;#nbsp;"| early("Show cached or<br>bundled entry") --> show
+    early --> online("Simple English Wiktionary<br>+ Free Dictionary API<br>(in parallel)")
+    online -->|"#nbsp;#nbsp;found#nbsp;#nbsp;"| show
     classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
     classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
     classDef result fill:#DCE6F2,stroke:#002147,stroke-width:2px,color:#002147
