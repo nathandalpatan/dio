@@ -22,7 +22,7 @@ The lookup shortcut (default <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>, or a m
 ```mermaid
 %%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
-    start("Shortcut or middle click") --> uia("UI Automation (worker thread, 1.2 s limit):<br>walk up from the focused element to a TextPattern")
+    start("Shortcut or middle click") --> uia("UI Automation reads the selection<br>from the focused element (1.2 s limit)")
     uia -->|"#nbsp;#nbsp;selection found#nbsp;#nbsp;"| done("Selected text + its screen bounds")
     uia -->|"#nbsp;#nbsp;password field#nbsp;#nbsp;"| refuse("Refused, nothing copied")
     uia -->|"#nbsp;#nbsp;terminal with no selection#nbsp;#nbsp;"| pointer("Word under the mouse pointer")
@@ -43,7 +43,7 @@ flowchart TD
     class refuse,refuse2 refused
 ```
 
-**UI Automation** is tried first because it reads the selection without side effects and returns its bounds, which anchor the popup beside the word. It runs on its own COM thread with a 1.2 s timeout.
+**UI Automation** is tried first because it reads the selection without side effects and returns its bounds, which anchor the popup beside the word. It walks up from the focused element to the first one with a `TextPattern`, on its own COM thread with a 1.2 s timeout.
 
 **The clipboard fallback** (`clipboard::capture`) exists because many apps don't expose their selection to accessibility. To avoid damaging the user's clipboard it:
 
