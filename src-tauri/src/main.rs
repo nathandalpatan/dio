@@ -336,8 +336,23 @@ fn capture_message(error: &str) -> String {
     if error.starts_with("Select ")
         || error.starts_with("DIO can't read selections")
         || error == "DIO does not read password fields."
+        || error == "Highlight a word before activating DIO."
+        || error == "The selection contains unsupported characters."
     {
         return error.to_owned();
+    }
+    if error.starts_with("Clipboard unavailable") {
+        return "Another app is using the clipboard. Try again.".into();
+    }
+    if error.starts_with("Clipboard format unavailable")
+        || error == "Clipboard change tracking is unavailable."
+    {
+        return "The app that last copied something isn't responding, so DIO can't keep your clipboard safe. Copy some text, then try again.".into();
+    }
+    if error == "Cannot identify the selected application."
+        || error.starts_with("Cannot inspect selected application")
+    {
+        return "DIO can't access this app. If it runs as administrator, run DIO as administrator too.".into();
     }
     match error {
         clipboard::TERMINAL_NO_SELECTION => {
@@ -354,7 +369,14 @@ fn capture_message(error: &str) -> String {
         "Copy input was blocked." => {
             "Windows blocked DIO from copying in this app. It may be running as administrator."
         }
+        "Shortcut keys are still held." => "Release the shortcut keys, then try again.",
+        "Copied text is invalid."
+        | "Copied text cannot be read."
+        | "Copied text is invalid or too long." => {
+            "DIO couldn't read the copied text. Select a shorter piece of text and try again."
+        }
         "The selection or clipboard changed."
+        | "Clipboard changed outside the selected application."
         | "The selected application lost focus."
         | "The active application changed. Try again."
         | "The active application changed. Select the word again." => {
@@ -1011,7 +1033,7 @@ fn main() {
                 dictionary,
                 local_dictionary: Mutex::new(local_dictionary),
                 pronunciations: Mutex::new(Pronunciations::open(&pronunciation_path)),
-                reader: SelectionReader::new(),
+                reader: SelectionReader::new(directory.join("capture.log")),
                 storage: Mutex::new(storage),
                 settings: Mutex::new(settings.clone()),
                 popup: Mutex::new(Popup::default()),
@@ -1135,6 +1157,24 @@ mod tests {
             "Select at most 2000 characters to read aloud."
         );
         assert!(capture_message("DIO can't read selections in the classic console. Use Windows Terminal or select the text elsewhere.").contains("Windows Terminal"));
+        assert!(capture_message("Clipboard unavailable: Access is denied.").contains("clipboard"));
+        assert!(
+            capture_message("Clipboard format unavailable: timeout").contains("isn't responding")
+        );
+        assert!(
+            capture_message("Cannot inspect selected application: denied")
+                .contains("administrator")
+        );
+        assert!(capture_message("Shortcut keys are still held.").contains("Release"));
+        assert!(capture_message("Copied text is invalid or too long.").contains("shorter"));
+        assert!(
+            capture_message("Clipboard changed outside the selected application.")
+                .contains("changed")
+        );
+        assert_eq!(
+            capture_message("Highlight a word before activating DIO."),
+            "Highlight a word before activating DIO."
+        );
         assert_eq!(
             capture_message("Accessibility timed out."),
             "Couldn't capture the selected text. Try highlighting it again."
