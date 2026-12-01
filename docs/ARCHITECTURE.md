@@ -20,7 +20,7 @@ DIO is a Tauri 2 app: a Rust backend (`src-tauri/src/`) that talks to Windows, a
 The lookup shortcut (default <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>, or a middle click when enabled) starts `activate` in `main.rs`, which asks `SelectionReader::read` (`native.rs`) for the selection in the foreground window. Only one capture runs at a time.
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
     start("Shortcut or middle click") --> uia("UI Automation reads the selection<br>from the focused element (1.2 s limit)")
     uia -->|"#nbsp;#nbsp;selection found#nbsp;#nbsp;"| done("Selected text + its screen bounds")
@@ -63,7 +63,7 @@ Every failed capture appends a line to `capture.log` (see [Privacy](PRIVACY.md))
 `resolve` in `main.rs` decides what to show, and never lets the network delay the first definition:
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
     w("Word") --> special("Name, DIO itself,<br>or an ALL-CAPS acronym?")
     special -->|"#nbsp;#nbsp;yes#nbsp;#nbsp;"| bundledSpecial("Bundled entry (final)")
@@ -101,7 +101,7 @@ Accents are only labelled when the source labels them. A word found in none of t
 ## 4. Speech
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
+%%{init: {"theme": "base", "flowchart": {"wrappingWidth": 320, "padding": 18, "nodeSpacing": 40, "rankSpacing": 46}, "themeVariables": {"primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart LR
     text("Text") --> g2p("misaki-rs phonemes")
     g2p -->|"#nbsp;#nbsp;unknown word#nbsp;#nbsp;"| cmu("CMUdict")
