@@ -60,6 +60,7 @@ DIO lives in the system tray. Right-click its icon for Settings, Stop reading or
 ## How it works
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart LR
     key["Shortcut pressed"] --> uia{"UI Automation:<br>selection exposed?"}
     uia -- yes --> word["Selected word"]
@@ -70,6 +71,12 @@ flowchart LR
     local -- no --> early["Show cached or<br>bundled entry"] --> show
     early --> online["Simple English Wiktionary<br>+ Free Dictionary API<br>(in parallel)"]
     online -- "found" --> show
+    classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
+    classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
+    class uia,local decision
+    class show result
 ```
 
 Selection capture tries one method at a time; the two online dictionaries are queried at the same time, and their answer replaces the offline entry when it arrives. Pronunciation and speech run after the definition appears, so they never delay it. Details, including terminal handling and the speech pipeline, are in [Architecture](docs/ARCHITECTURE.md).

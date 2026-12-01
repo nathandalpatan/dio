@@ -20,6 +20,7 @@ DIO is a Tauri 2 app: a Rust backend (`src-tauri/src/`) that talks to Windows, a
 The lookup shortcut (default <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>, or a middle click when enabled) starts `activate` in `main.rs`, which asks `SelectionReader::read` (`native.rs`) for the selection in the foreground window. Only one capture runs at a time.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
     start["Shortcut or middle click"] --> uia["UI Automation (worker thread, 1.2 s limit):<br>walk up from the focused element to a TextPattern"]
     uia -->|"selection found"| done["Selected text + its screen bounds"]
@@ -33,6 +34,13 @@ flowchart TD
     fallback -->|"other apps"| ctrlc["Clipboard fallback with Ctrl+C"]
     insert --> done
     ctrlc --> done
+    classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
+    classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
+    class fallback decision
+    class done result
+    class refuse,refuse2 refused
 ```
 
 **UI Automation** is tried first because it reads the selection without side effects and returns its bounds, which anchor the popup beside the word. It runs on its own COM thread with a 1.2 s timeout.
@@ -55,6 +63,7 @@ Every failed capture appends a line to `capture.log` (see [Privacy](PRIVACY.md))
 `resolve` in `main.rs` decides what to show, and never lets the network delay the first definition:
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart TD
     w["Word"] --> special{"Name, DIO itself,<br>or an ALL-CAPS acronym?"}
     special -->|yes| bundledSpecial["Bundled entry (final)"]
@@ -64,6 +73,12 @@ flowchart TD
     interim --> online["Online lookup: Simple English Wiktionary<br>and Free Dictionary API in parallel<br>(5 s connect, 10 s total)"]
     online -->|"success"| replace["Replace the popup, update the cache"]
     online -->|"failure"| keep["Keep the interim entry,<br>or show an error if there was none"]
+    classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
+    classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
+    class special,cache decision
+    class bundledSpecial,cached,replace result
 ```
 
 When both providers answer, the Simple English definition leads the compact view and the Free Dictionary API's fuller meanings follow under **Expand**. DIO is therefore *offline-capable* rather than offline-first: it prefers the online sources whenever they answer.
@@ -86,6 +101,7 @@ Accents are only labelled when the source labels them. A word found in none of t
 ## 4. Speech
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, Helvetica, Arial, sans-serif", "fontSize": "14px", "primaryColor": "#FAF9F6", "primaryTextColor": "#141619", "primaryBorderColor": "#002147", "lineColor": "#6B6F76", "edgeLabelBackground": "#FAF9F6", "tertiaryColor": "#F0EEE9"}}}%%
 flowchart LR
     text["Text"] --> g2p["misaki-rs phonemes"]
     g2p -->|"unknown word"| cmu["CMUdict"]
@@ -94,6 +110,11 @@ flowchart LR
     cmu --> onnx
     spell --> onnx
     onnx --> rodio["rodio playback"]
+    classDef default fill:#FAF9F6,stroke:#002147,stroke-width:1px,color:#141619
+    classDef decision fill:#002147,stroke:#002147,color:#FFFFFF
+    classDef result fill:#DCE6F2,stroke:#002147,stroke-width:1.5px,color:#002147,font-weight:bold
+    classDef refused fill:#FAF9F6,stroke:#B3261E,stroke-dasharray:4,color:#B3261E
+    class rodio result
 ```
 
 Speech runs in-process: no Python, no server and no extra process. The model (about 95 MB) is downloaded only when you choose **Install voice**, from a pinned Hugging Face commit, and each file is checked against a SHA-256 hash compiled into DIO (`tts/model_store.rs`). A damaged file is detected and removed. Read-aloud (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) uses the same capture path with a configurable limit (2,000 characters by default) and refuses longer selections rather than cutting them off.
