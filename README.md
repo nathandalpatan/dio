@@ -23,6 +23,10 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
+<p align="center">
+  <img src="docs/assets/demo.gif" width="800" alt="Double-clicking 'serendipity' in a text window, pressing the shortcut, and DIO's popup showing the definition, expanding to IPA and sources, then reading it aloud">
+</p>
+
 ## Why DIO?
 
 Looking a word up usually means switching to a browser, typing it again and losing your place. DIO is a small Windows tray app that reads the word you have already highlighted, in the app you are already using, and shows its meaning in a popup beside it. Its bundled dictionary keeps working offline, and its voice runs on your own computer.
@@ -46,6 +50,12 @@ Shortcuts, middle-click activation, theme, text size and update preferences (aut
 4. For speech, open **Settings → Pronunciation → Install voice** (a one-time download of about 95 MB).
 
 DIO lives in the system tray. Right-click its icon for Settings, Stop reading or Quit.
+
+| Light theme | Saved words |
+|---|---|
+| <img src="docs/assets/popup-light.png" width="380" alt="DIO's popup in the light theme showing 'luminous' with IPA, an example and synonyms"> | <img src="docs/assets/saved-words.png" width="420" alt="DIO Settings listing six saved words"> |
+
+<sub>Captured from the real app by <code>scripts/capture_demo.py</code>, using the bundled offline dictionary.</sub>
 
 ## How it works
 

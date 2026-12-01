@@ -62,14 +62,16 @@ python -m pip install -r scripts/requirements-capture.txt
 $env:CARGO_TARGET_DIR = "src-tauri/target/capture"
 pnpm tauri build --no-bundle --config scripts/demo/capture.conf.json
 python scripts/capture_demo.py --check   # preflight only
-python scripts/capture_demo.py
+python scripts/capture_demo.py --wait 30 # waits up to 30 min for an idle desktop, then captures
 ```
+
+It writes `docs/assets/demo.gif` (about 9 s, 800 px wide), `popup-light.png` and `saved-words.png`. Look at all three before committing them.
 
 What keeps it safe:
 
 - **Isolated data:** the capture build uses the identifier `app.dio.capture`, so its settings, database, WebView2 data, single-instance lock and registry key are separate from an installed DIO, which keeps running. Its shortcuts (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd>/<kbd>F10</kbd>) differ, so the installed copy is never triggered. The voice model is copied in, read-only.
 - **Reproducible:** online dictionaries are blocked through an unreachable proxy, so every entry comes from the bundled dictionary.
-- **Verified:** for each lookup it checks that UI Automation exposes the selection, that the clipboard is untouched and `capture.log` stays empty, and that the popup shows the requested word with no error.
+- **Verified:** for each lookup it checks that UI Automation exposes the selection, that the clipboard is untouched and `capture.log` stays empty, and that the popup shows the requested word with no error. The recorder pauses during these checks, so the GIF shows only the interaction itself.
 - **Preflight:** it refuses to start unless the desktop has been idle for 20 seconds with no full-screen app in front, and before every click or key press it checks that one of its own windows is in front.
 - **Cleanup:** it removes only processes, folders and the registry key it created. `--cleanup` clears leftovers from an interrupted run.
 
